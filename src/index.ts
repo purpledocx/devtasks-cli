@@ -3,8 +3,7 @@ import * as readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
 import * as fs from "node:fs/promises";
 
-import type { Task } from "./types.ts";
-import { takeCoverage } from "node:v8";
+import type { Task, ISOStrDate } from "./types.ts";
 
 const rl = readline.createInterface({ input, output });
 
@@ -24,8 +23,18 @@ async function addTask() {
   const description = await rl.question("Description: ");
 
   // Today
-  const today = new Date().toISOString().split("T")[0] ?? "";
-  const endate = await rl.question("Choose end date (YYYY-MM-DD): ");
+  const today = new Date().toISOString().split("T")[0] as ISOStrDate;
+  let end_date: ISOStrDate;
+
+  while (true) {
+    const endate = await rl.question("Choose end date (YYYY-MM-DD): ");
+    if (isValidDate(endate)) {
+      end_date = endate;
+      break;
+    } else {
+      console.log("Invalid format, use YYYY-MM-DD");
+    }
+  }
 
   // Status
   while (true) {
@@ -64,7 +73,7 @@ async function addTask() {
     title,
     description,
     created_at: today,
-    deadline: endate,
+    deadline: end_date,
     status,
   };
 
@@ -161,18 +170,30 @@ async function updateMenu(id: number) {
           break;
         }
       case "3":
-        console.log(`Current Description: ${ur_task?.deadline}`);
-        const newDeadline = await rl.question("Enter new Deadline: ");
+        console.log(`Current Deadline: ${ur_task?.deadline}`);
         if (ur_task) {
-          ur_task.deadline = newDeadline;
-          saveTask(all_tasks);
-          console.log(
-            `Deadline of task ID: ${ur_task.id} successfully updated`,
-          );
-          await selectTask(id);
-          await rl.question("Press Enter to return..");
-          break;
+          let deadline: ISOStrDate;
+
+          while (true) {
+            const input = await rl.question(
+              "Enter new Deadline (YYYY-MM-DD): ",
+            );
+            if (isValidDate(input)) {
+              ur_task.deadline = input;
+              await saveTask(all_tasks);
+              await selectTask(id);
+              console.log(
+                `Deadline of task ID: ${ur_task.id} successfully updated`,
+              );
+              await rl.question("Press Enter to return..");
+
+              break;
+            } else {
+              console.log("Invalid format, use YYYY-MM-DD");
+            }
+          }
         }
+        break;
       case "4":
         console.log(`Current Status: ${ur_task?.status}`);
         if (ur_task) {
@@ -190,15 +211,27 @@ async function updateMenu(id: number) {
               ur_task.status = "not started";
               break;
           }
-          saveTask(all_tasks);
+          await saveTask(all_tasks);
           console.log(`Status of task ID: ${ur_task.id} successfully updated`);
           await selectTask(id);
           await rl.question("Press Enter to return..");
           break;
         }
+        break;
       case "5":
         return;
     }
+  }
+}
+
+function isValidDate(dateString: string): dateString is ISOStrDate {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateString)) return false;
+
+  const date = new Date(dateString);
+  try {
+    return new Date(dateString).toISOString().startsWith(dateString);
+  } catch (error) {
+    return false;
   }
 }
 
@@ -248,7 +281,6 @@ async function main() {
       console.log(err);
     }
   }
-  menu();
 }
 
 main();
