@@ -4,41 +4,47 @@ import { stdin as input, stdout as output } from "node:process";
 import * as fs from "node:fs/promises";
 
 import type { Task, ISOStrDate, TaskFuncs } from "./types.ts";
+import { ask, show } from "./cli_ui.ts";
 
 const rl = readline.createInterface({ input, output });
 
-async function menu() {
-  console.log("1. Add Task");
-  console.log("2. List Tasks");
-  console.log("3. Update Task");
-  console.log("4. Delete Task");
-  console.log("5. Exit");
+async function menu(): Promise<void> {
+  show(
+    [
+      "1. Add Task",
+      "2. List Tasks",
+      "3. Update Task",
+      "4. Delete Task",
+      "5. Exit",
+    ].join("\n"),
+  );
 }
 
 async function addTask(): Promise<void> {
   let newTask: Task;
   let status: Task["status"];
 
-  const title = await rl.question("Title: ");
-  const description = await rl.question("Description: ");
+  const title = await ask(rl, "Title: ");
+  const description = await ask(rl, "Description: ");
 
   // Today
   const today = new Date().toISOString().split("T")[0] as ISOStrDate;
   let end_date: ISOStrDate;
 
   while (true) {
-    const endate = await rl.question("Choose end date (YYYY-MM-DD): ");
+    const endate = await ask(rl, "Choose end date (YYYY-MM-DD): ");
     if (isValidDate(endate)) {
       end_date = endate;
       break;
     } else {
-      console.log("Invalid format, use YYYY-MM-DD");
+      show("Invalid format, use YYYY-MM-DD");
     }
   }
 
   // Status
   while (true) {
-    const choice = await rl.question(
+    const choice = await ask(
+      rl,
       "Status: (1 - 'not started', 2 - 'in progress', 3 - 'completed'): ",
     );
     switch (choice) {
@@ -64,7 +70,7 @@ async function addTask(): Promise<void> {
       db = JSON.parse(data);
     }
   } catch (err) {
-    console.log(`Error: ${err}`);
+    show(`Error: ${err}`);
   }
 
   const id = db.length + 1;
@@ -93,7 +99,7 @@ async function loadTasks(): Promise<Task[]> {
 
     return [];
   } catch (err) {
-    console.log(`Error: ${err}`);
+    show(`Error: ${err}`);
     return [];
   }
 }
@@ -101,26 +107,27 @@ async function loadTasks(): Promise<Task[]> {
 async function printTasks(): Promise<void> {
   let tasks = await loadTasks();
   if (tasks?.length === 0) {
-    console.log("No tasks found.");
+    show("No tasks found.");
   }
   tasks?.forEach((task) => {
-    console.log(
-      `Title: ${task.title} ID: ${task.id}\nDescription: ${task.description}\nCreated-at: ${task.created_at}, Deadline: ${task.deadline}\nStatus: ${task.status} \n`,
-    );
+    show(formatTask(task));
+    show("--------------------------------------------------\n");
   });
 }
 
-async function selectTask(id: number) {
+async function selectTask(id: number): Promise<void> {
   const all_tasks = await loadTasks();
   const selected_task = all_tasks?.find((task) => task.id === id);
   if (selected_task) {
     process.stdout.write("\x1Bc");
-    console.log(`============> ${selected_task.title} <============\n`);
-    console.log(
+    show(
+      `========================> ${selected_task.title} <========================\n`,
+    );
+    show(
       `Title: ${selected_task.title} ID: ${selected_task.id}\nDescription: ${selected_task.description}\nCreated-at: ${selected_task.created_at}, Deadline: ${selected_task.deadline}\nStatus: ${selected_task.status} \n`,
     );
   } else {
-    console.log("No selected task found.");
+    show("No selected task found.");
   }
 }
 
@@ -128,7 +135,7 @@ async function saveTask(tasks: Task[]): Promise<void> {
   await fs.writeFile("./src/db.json", JSON.stringify(tasks, null, 2), "utf-8");
 }
 
-async function updateMenu(id: number) {
+async function updateMenu(id: number): Promise<void> {
   const all_tasks = await loadTasks();
   const ur_task = all_tasks?.find((task) => task.id === id);
 
@@ -136,65 +143,67 @@ async function updateMenu(id: number) {
 
   while (true) {
     await selectTask(id);
-    console.log("1. Title");
-    console.log("2. Description");
-    console.log("3. Deadline");
-    console.log("4. Status");
-    console.log("5. Exit.");
+    show(
+      [
+        "1. Title",
+        "2. Description",
+        "3. Deadline",
+        "4. Status",
+        "5. Exit",
+      ].join("\n"),
+    );
 
-    const answer = await rl.question(
+    const answer = await ask(
+      rl,
       "Choose what you want to update in this task: ",
     );
 
     switch (answer) {
       case "1":
-        console.log(`Current title: ${ur_task?.title}`);
-        const newTitle = await rl.question("Enter new title: ");
+        show(`Current title: ${ur_task?.title}`);
+        const newTitle = await ask(rl, "Enter new title: ");
 
         ur_task.title = newTitle;
         await saveTask(all_tasks);
-        console.log(`Title of task ID: ${ur_task.id} successfully updated`);
+        show(`Title of task ID: ${ur_task.id} successfully updated`);
         await selectTask(id);
-        await rl.question("Press Enter to return..");
+        await ask(rl, "Press Enter to return..");
         break;
 
       case "2":
-        console.log(`Current Description: ${ur_task?.description}`);
-        const newDesc = await rl.question("Enter new Description: ");
+        show(`Current Description: ${ur_task?.description}`);
+        const newDesc = await ask(rl, "Enter new Description: ");
 
         ur_task.description = newDesc;
         await saveTask(all_tasks);
-        console.log(
-          `Description of task ID: ${ur_task.id} successfully updated`,
-        );
+        show(`Description of task ID: ${ur_task.id} successfully updated`);
         await selectTask(id);
-        await rl.question("Press Enter to return..");
+        await ask(rl, "Press Enter to return..");
         break;
 
       case "3":
-        console.log(`Current Deadline: ${ur_task?.deadline}`);
+        show(`Current Deadline: ${ur_task?.deadline}`);
 
         while (true) {
-          const input = await rl.question("Enter new Deadline (YYYY-MM-DD): ");
+          const input = await ask(rl, "Enter new Deadline (YYYY-MM-DD): ");
           if (isValidDate(input)) {
             ur_task.deadline = input;
             await saveTask(all_tasks);
             await selectTask(id);
-            console.log(
-              `Deadline of task ID: ${ur_task.id} successfully updated`,
-            );
-            await rl.question("Press Enter to return..");
+            show(`Deadline of task ID: ${ur_task.id} successfully updated`);
+            await ask(rl, "Press Enter to return..");
 
             break;
           } else {
-            console.log("Invalid format, use YYYY-MM-DD");
+            show("Invalid format, use YYYY-MM-DD");
           }
         }
         break;
       case "4":
-        console.log(`Current Status: ${ur_task.status}`);
+        show(`Current Status: ${ur_task.status}`);
 
-        const answer = await rl.question(
+        const answer = await ask(
+          rl,
           "\nChoose the new status:\n\n1 - 'not started'\n2 - 'in progress'\n3 - 'completed'\n\nYour choice: ",
         );
         switch (answer) {
@@ -209,9 +218,9 @@ async function updateMenu(id: number) {
             break;
         }
         await saveTask(all_tasks);
-        console.log(`Status of task ID: ${ur_task.id} successfully updated`);
+        show(`Status of task ID: ${ur_task.id} successfully updated`);
         await selectTask(id);
-        await rl.question("Press Enter to return..");
+        await ask(rl, "Press Enter to return..");
         break;
       case "5":
         return;
@@ -238,6 +247,17 @@ function isValidDate(dateString: string): dateString is ISOStrDate {
   }
 }
 
+function formatTask(task: Task): string {
+  return [
+    `Title: ${task.title}`,
+    `ID: ${task.id}`,
+    `Description: ${task.description}`,
+    `Created-at: ${task.created_at}`,
+    `Deadline: ${task.deadline}`,
+    `Status: ${task.status}`,
+  ].join("\n");
+}
+
 const taskFuncs: TaskFuncs = {
   addTask,
   printTasks,
@@ -248,14 +268,12 @@ const taskFuncs: TaskFuncs = {
 
 /// MAIN MAIN MAIN MAIN MAIN
 async function main() {
-  console.log("============> DevTasks CLI <============");
-
   while (true) {
     process.stdout.write("\x1Bc");
-    console.log("============> DevTasks CLI <============");
+    show("========================> DevTasks CLI <========================");
     await menu();
 
-    const answer = await rl.question("Choose: ");
+    const answer = await ask(rl, "Choose: ");
 
     switch (answer) {
       case "1":
@@ -263,39 +281,43 @@ async function main() {
         break;
       case "2":
         process.stdout.write("\x1Bc");
-        console.log("============> All Tasks <============\n");
+        show("========================> All Tasks <========================\n");
         await taskFuncs.printTasks();
-        await rl.question("Press Enter to return...");
+        await ask(rl, "Press Enter to return...");
         break;
       case "3":
         process.stdout.write("\x1Bc");
-        console.log("============> Update Task <============\n");
+        show(
+          "========================> Update Task <========================\n",
+        );
         await taskFuncs.printTasks();
         const taskId = Number(
-          await rl.question("Enter the ID of the task to update: "),
+          await ask(rl, "Enter the ID of the task to update: "),
         );
         await taskFuncs.selectTask(taskId);
         await taskFuncs.updateMenu(taskId);
         break;
       case "4":
         process.stdout.write("\x1Bc");
-        console.log("============> Delete Task <============\n");
+        show(
+          "========================> Delete Task <========================\n",
+        );
         await taskFuncs.printTasks();
         const delId = Number(
-          await rl.question("Enter the ID of the task to delete: "),
+          await ask(rl, "Enter the ID of the task to delete: "),
         );
         await taskFuncs.deleteTask(delId);
-        console.log(`Task with ID ${delId} has been deleted.`);
-        await rl.question("Press Enter to return...");
+        show(`Task with ID ${delId} has been deleted.`);
+        await ask(rl, "Press Enter to return...");
         break;
       case "5":
-        console.log("Exiting...");
+        show("Exiting...");
         exit();
     }
 
     try {
     } catch (err) {
-      console.log(err);
+      show(err instanceof Error ? err.message : String(err));
     }
   }
 }
